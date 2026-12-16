@@ -1,72 +1,34 @@
-
 # Sensor Data Processing and Validation in C
 
-## Overview
-
-This is a small embedded-C demonstration project that
-simulates sensor measurements and processes the readings
-using validation and median filtering.
+Small embedded-C demo: simulated sensor readings are validated and filtered
+with a median filter. No hardware is used.
 
 ## Features
+- Range check on each reading (configurable limits, example units: mm)
+- Rejects invalid values, including NaN
+- Median filter, so occasional spikes do not change the result
+- Clear status codes: OK, bad arguments, not enough valid samples
+- Fixed-size buffers, no dynamic memory
+- Unit tests, including boundary values and bad input
 
-- Sensor reading validation
-- Configurable minimum and maximum reading limits
-- Rejection of invalid measurements
-- Median filtering to reduce the effect of occasional spikes
-- Error handling when insufficient valid samples are available
-- Fixed-size buffers to keep memory usage predictable
+## Files
+- `sensor_data_processing.c/.h`: the logic (no printing, easy to test)
+- `main.c`: demo program
+- `test_sensor_data_processing.c`: unit tests
 
-## Implementation
+## Run (needs gcc and make)
+    make test
+    make run
 
-The project uses C and standard library functions.
-
-The processing flow is:
-
-1. Receive a batch of sensor readings.
-2. Validate each reading against configured limits.
-3. Store valid readings in a fixed-size buffer.
-4. Sort the valid readings.
-5. Calculate the median.
-6. Return the processing status and filtered result.
-
-## Sample Input
-
-98, 99, 100, 101, 150, -5
-
-## Sample Output
-
-Invalid reading rejected: -5.00
-
-Filtered sensor value: 100.00
-
-## How to Run
-
-Compile using GCC:
-
-gcc sensor_data_processing.c -o sensor_demo
-
-Run:
-
-./sensor_demo
-
-## Design Considerations
-
-- Fixed-size buffers avoid dynamic memory allocation.
-- Input validation prevents out-of-range readings from
-  entering the filtering stage.
-- Median filtering reduces sensitivity to occasional spikes.
-- Processing logic is separated into individual functions.
+Sample input: 98, 99, 100, 101, 150, -5
+Output: 1 rejected reading, filtered value 100.00
 
 ## Limitations
+Simulated readings only. No sensor driver, ultrasonic-specific calibration,
+or remote communication. Float math is fine on a PC; on a small MCU without
+a floating-point unit, integer math would be preferred.
 
-This is a standalone demonstration using simulated sensor
-readings. It does not include physical sensor acquisition,
-ultrasonic-specific calibration, hardware drivers, or
-remote cloud communication.
-
-## Future Improvements
-
-- Separate interface and implementation files.
-- Add unit tests and boundary-condition testing.
-- Integrate with an STM32 sensor acquisition task.
-- Add calibration offset and remote command handling.
+## Possible next steps
+- Calibration offset applied after filtering
+- Remote command handling and saving settings
+- Run on an STM32 or ESP32 sensor task

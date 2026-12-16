@@ -1,24 +1,25 @@
+#include <math.h>
+#include <stddef.h>
+#include "sensor_data_processing.h"
 
-#include <stdio.h>
-
-#define MAX_READINGS 10
-#define MIN_SENSOR_VALUE 0.0f
-#define MAX_SENSOR_VALUE 400.0f
-#define MIN_VALID_SAMPLES 3
-
-/* Check whether a sensor reading is within the allowed range */
+/* Check whether a sensor reading is within the allowed range.
+ * NaN is rejected explicitly: comparisons with NaN are always false,
+ * so the range check alone would let it through. */
 int is_valid_reading(float value)
 {
+    if (isnan(value))
+    {
+        return 0;
+    }
     if (value < MIN_SENSOR_VALUE || value > MAX_SENSOR_VALUE)
     {
         return 0;
     }
-
     return 1;
 }
 
-/* Sort sensor readings in ascending order */
-void sort_readings(float readings[], int count)
+/* Sort sensor readings in ascending order (bubble sort, fine for 10 items) */
+static void sort_readings(float readings[], int count)
 {
     int i, j;
     float temp;
@@ -37,7 +38,7 @@ void sort_readings(float readings[], int count)
     }
 }
 
-/* Calculate the median of the readings */
+/* Calculate the median of the readings (sorts the array in place) */
 float calculate_median(float readings[], int count)
 {
     sort_readings(readings, count);
@@ -46,15 +47,14 @@ float calculate_median(float readings[], int count)
     {
         return readings[count / 2];
     }
-
-    return (readings[count / 2 - 1] +
-            readings[count / 2]) / 2.0f;
+    return (readings[count / 2 - 1] + readings[count / 2]) / 2.0f;
 }
 
 /* Process sensor readings and return the filtered result */
-int process_sensor_data(float raw_readings[],
-                        int total_readings,
-                        float *filtered_value)
+sensor_status_t process_sensor_data(const float raw_readings[],
+                                    int total_readings,
+                                    float *filtered_value,
+                                    int *rejected_count)
 {
     float valid_readings[MAX_READINGS];
     int valid_count = 0;
@@ -63,7 +63,7 @@ int process_sensor_data(float raw_readings[],
     if (raw_readings == NULL || filtered_value == NULL ||
         total_readings <= 0 || total_readings > MAX_READINGS)
     {
-        return 0;
+        return SENSOR_ERR_BAD_ARGS;
     }
 
     for (i = 0; i < total_readings; i++)
@@ -73,50 +73,18 @@ int process_sensor_data(float raw_readings[],
             valid_readings[valid_count] = raw_readings[i];
             valid_count++;
         }
-        else
-        {
-            printf("Invalid reading rejected: %.2f\n",
-                   raw_readings[i]);
-        }
+    }
+
+    if (rejected_count != NULL)
+    {
+        *rejected_count = total_readings - valid_count;
     }
 
     if (valid_count < MIN_VALID_SAMPLES)
     {
-        printf("Error: Not enough valid sensor readings.\n");
-        return 0;
+        return SENSOR_ERR_NOT_ENOUGH_SAMPLES;
     }
 
-    *filtered_value = calculate_median(valid_readings,
-                                       valid_count);
-
-    return 1;
-}
-
-int main(void)
-{
-    float sensor_readings[] = {
-        98.0f, 99.0f, 100.0f, 101.0f, 150.0f, -5.0f
-    };
-
-    int total_readings =
-        sizeof(sensor_readings) / sizeof(sensor_readings[0]);
-
-    float filtered_value = 0.0f;
-
-    printf("Sensor Data Processing Demo\n");
-    printf("----------------------------\n");
-
-    if (process_sensor_data(sensor_readings,
-                            total_readings,
-                            &filtered_value))
-    {
-        printf("\nFiltered sensor value: %.2f\n",
-               filtered_value);
-    }
-    else
-    {
-        printf("\nSensor data processing failed.\n");
-    }
-
-    return 0;
+    *filtered_value = calculate_median(valid_readings, valid_count);
+    return SENSOR_OK;
 }
